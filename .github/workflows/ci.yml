@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Dafny 4.11.0 (release oficial)
+        run: |
+          curl -sL -o /tmp/dafny.zip \
+            https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-x64-ubuntu-22.04.zip
+          mkdir -p "$HOME/dafny-ara398"
+          unzip -q /tmp/dafny.zip -d "$HOME/dafny-ara398"
+          chmod -R u+x "$HOME/dafny-ara398/dafny/z3"
+          chmod +x "$HOME/dafny-ara398/dafny/dafny"
+          "$HOME/dafny-ara398/dafny/dafny" --version
+      - name: Verificação e testes
+        run: |
+          chmod +x bin/ara398
+          ./bin/ara398 verificar
+          ./bin/ara398 --version
+          sh tests/testes.sh
+      - name: Gráfico determinístico
+        run: |
+          ./bin/ara398 grafico > assets/grafico.svg
+          git diff --exit-code assets/grafico.svg
