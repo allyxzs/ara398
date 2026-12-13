@@ -1,0 +1,40 @@
+#!/bin/sh
+# ARA 398 — Teoria dos topos e feixes em Dafny.
+# Localiza o Dafny: $DAFNY_BIN, ~/dafny-ara398/dafny/dafny,
+# ./dafny/dafny ou "dafny" do PATH. O núcleo é compilado pelo próprio
+# Dafny para Python (alvo py) uma única vez, em build/ (cache), e
+# recompilado quando src/ara398.dfy muda. "verificar" roda o
+# `dafny verify` no núcleo, sem compilar.
+set -eu
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -n "${DAFNY_BIN:-}" ]; then
+    DAFNY=$DAFNY_BIN
+elif [ -n "${HOME:-}" ] && [ -x "$HOME/dafny-ara398/dafny/dafny" ]; then
+    DAFNY=$HOME/dafny-ara398/dafny/dafny
+elif [ -x /home/hatch/dafny-ara398/dafny/dafny ]; then
+    DAFNY=/home/hatch/dafny-ara398/dafny/dafny
+elif [ -x "$DIR/dafny/dafny" ]; then
+    DAFNY=$DIR/dafny/dafny
+else
+    DAFNY=dafny
+fi
+# O Dafny é um programa .NET: se o SDK mora em ~/dotnet, aponta para lá.
+if [ -z "${DOTNET_ROOT:-}" ] && [ -n "${HOME:-}" ] \
+   && [ -x "$HOME/dotnet/dotnet" ]; then
+    DOTNET_ROOT=$HOME/dotnet
+    PATH=$HOME/dotnet:$PATH
+    export DOTNET_ROOT PATH
+fi
+mkdir -p "$DIR/build/tmp"
+TMPDIR=$DIR/build/tmp
+export TMPDIR
+if [ "${1:-}" = "verificar" ]; then
+    exec "$DAFNY" verify "$DIR/src/ara398.dfy"
+fi
+ALVO=$DIR/build/ara398-py/__main__.py
+if [ ! -f "$ALVO" ] || [ "$DIR/src/ara398.dfy" -nt "$ALVO" ]; then
+    "$DAFNY" build --target:py --no-verify \
+        -o "$DIR/build/ara398" "$DIR/src/ara398.dfy" >/dev/null
+fi
+PYTHON3=$(command -v python3 || echo /usr/bin/python3)
+exec "$PYTHON3" "$ALVO" "$@"
